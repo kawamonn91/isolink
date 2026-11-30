@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  暗号化しない通信は、端末の中の 127.0.0.1（QEMU のポート転送の先にある、VM の中の Chromium の DevTools）だけに許す。
+  端末の外への通信はすべて HTTPS のまま。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
+</network-security-config>

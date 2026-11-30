@@ -43,7 +43,7 @@ JDK は Temurin 25。初回のビルドで VM の生成物（約 60 MB）を取�
 
 ## 状況（2026-12-01）
 
-- エミュレーター（x86_64 の AVD）で、準備（Chromium のインストール）とページの表示を確認する（結果は `docs/status.md`）
+- エミュレーター（x86_64 の AVD）で、準備（約 10 分）とページの表示（Chromium の起動から約 60〜80 秒）を確認した（`docs/status.md`）
 - **実機（arm64）では未確認**。TCG の上の Chromium なので、ページの表示には数十秒かかる見込み
 
 資料: `docs/ci.md`（CI/CD と T-tech Store への公開）、`store/listing.md`（掲載文）
