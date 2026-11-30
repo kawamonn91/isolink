@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 108 108">
+  <!-- ストア掲載用のアイコン。ランチャーアイコン（res/drawable/ic_launcher_foreground.xml）と同じ意匠:
+       隔離の箱（角の丸い四角）の中のリンク（鎖） -->
+  <rect width="108" height="108" rx="24" fill="#C8402F"/>
+  <path d="M38,30 H70 A8,8 0 0 1 78,38 V70 A8,8 0 0 1 70,78 H38 A8,8 0 0 1 30,70 V38 A8,8 0 0 1 38,30 Z" fill="none" stroke="#FFFFFF" stroke-width="4"/>
+  <g transform="rotate(-45 54 54)" fill="none" stroke="#FFFFFF" stroke-width="5">
+    <path d="M40,47 H54 A7,7 0 0 1 54,61 H40 A7,7 0 0 1 40,47 Z"/>
+    <path d="M54,47 H68 A7,7 0 0 1 68,61 H54 A7,7 0 0 1 54,47 Z"/>
+  </g>
+</svg>

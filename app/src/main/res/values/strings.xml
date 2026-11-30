@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Isolink</string>
+    <string name="notification_channel">隔離用の VM</string>
+    <string name="notification_title">隔離用の VM が動いています</string>
+    <string name="notification_text">しばらく使わないと自動で止まります</string>
+    <string name="notification_stop">止める</string>
+    <string name="open_outside_chooser">ほかのブラウザで開く</string>
+    <string name="share_label">Isolink で隔離して開く</string>
+</resources>
