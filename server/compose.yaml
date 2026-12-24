@@ -1,0 +1,50 @@
+services:
+  isolink:
+    build: .
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=512m
+    shm_size: 256m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1400m
+    pids_limit: 256
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    ports:
+      - "127.0.0.1:3600:3600"
+    env_file:
+      - ${ISOLINK_ENV_FILE:-/home/isolink/.config/isolink/.env}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3600/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - isolink-net
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.10.7
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --protocol http2 run
+    env_file:
+      - ${ISOLINK_ENV_FILE:-/home/isolink/.config/isolink/.env}
+    depends_on:
+      isolink:
+        condition: service_healthy
+    networks:
+      - isolink-net
+
+networks:
+  isolink-net:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: br-isolink
+    ipam:
+      config:
+        - subnet: 172.28.50.0/24

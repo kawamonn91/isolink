@@ -27,6 +27,14 @@ class LinksTest {
     }
 
     @Test
+    fun normalizesServerUrl() {
+        assertEquals("https://isolink.kawamonn.com", Links.normalizeServerUrl("https://isolink.kawamonn.com/"))
+        assertEquals("https://isolink.kawamonn.com", Links.normalizeServerUrl(" isolink.kawamonn.com "))
+        assertNull(Links.normalizeServerUrl("http://isolink.kawamonn.com"))
+        assertNull(Links.normalizeServerUrl(""))
+    }
+
+    @Test
     fun warnsAboutRiskyUrls() {
         assertTrue(Links.warnings("https://example.com/").isEmpty())
         assertEquals(1, Links.warnings("http://example.com/").size)

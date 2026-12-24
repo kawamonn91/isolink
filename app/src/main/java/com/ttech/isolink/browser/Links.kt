@@ -31,6 +31,23 @@ object Links {
         return withScheme
     }
 
+    /**
+     * リモート隔離サーバーの URL を正規化する。https のみ許可し、末尾の / を除く。
+     */
+    fun normalizeServerUrl(input: String): String? {
+        val text = input.trim().trimEnd('/')
+        if (text.isEmpty() || text.any { it.isWhitespace() }) return null
+        val withScheme = if (Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://").containsMatchIn(text)) {
+            text
+        } else {
+            "https://$text"
+        }
+        val uri = runCatching { URI(withScheme) }.getOrNull() ?: return null
+        if (!uri.scheme.equals("https", ignoreCase = true)) return null
+        if (uri.host.isNullOrBlank()) return null
+        return withScheme
+    }
+
     /** 人が読む用に、%XX を文字に戻す（読めないときはそのまま）。開くときは元の URL を使う */
     fun readable(url: String): String =
         runCatching { java.net.URLDecoder.decode(url.replace("+", "%2B"), Charsets.UTF_8.name()) }.getOrDefault(url)

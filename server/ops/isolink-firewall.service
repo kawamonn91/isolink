@@ -1,0 +1,12 @@
+[Unit]
+Description=Isolink container egress firewall
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/isolink-firewall.sh
+
+[Install]
+WantedBy=multi-user.target
