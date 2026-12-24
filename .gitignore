@@ -12,8 +12,5 @@ captures/
 *.keystore
 keystore.properties
 
-# Pocket Linux の Releases から取ってきた VM の生成物（vm/artifacts.properties の版）
-vm/prebuilt/
-
 hs_err_pid*.log
 replay_pid*.log

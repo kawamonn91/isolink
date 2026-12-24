@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -104,17 +105,22 @@ fun ViewerScreen(
                 }
             }
 
+            LaunchedEffect(session, cssWidth, cssHeight) {
+                if (pendingUrl == null) {
+                    session?.resize(cssWidth, cssHeight)
+                }
+            }
+
             val frame = state.frame
             if (frame != null && state.error == null) {
                 Image(
                     bitmap = frame.asImageBitmap(),
-                    contentDescription = "VM の中のブラウザの画面",
+                    contentDescription = "リモート隔離ブラウザの画面",
                     contentScale = ContentScale.FillBounds,
                     modifier = Modifier
                         .fillMaxSize()
                         .pointerInput(session) {
                             detectTapGestures { offset ->
-                                // 画面は dp と同じ大きさの CSS ピクセルで作っている
                                 val scale = with(density) { 1.dp.toPx() }
                                 session?.tap(offset.x / scale.toDouble(), offset.y / scale.toDouble())
                             }
@@ -133,7 +139,15 @@ fun ViewerScreen(
                         },
                 )
             } else {
-                StartingView(state, onClose, Modifier.align(Alignment.Center))
+                val retryUrl = state.requestedUrl.ifEmpty { pendingUrl.orEmpty() }
+                StartingView(
+                    state = state,
+                    onRetry = {
+                        if (retryUrl.isNotEmpty()) graph.open(retryUrl, cssWidth, cssHeight)
+                    },
+                    onClose = onClose,
+                    modifier = Modifier.align(Alignment.Center),
+                )
             }
         }
 
@@ -157,7 +171,12 @@ fun ViewerScreen(
 }
 
 @Composable
-private fun StartingView(state: BrowserSession.State, onClose: () -> Unit, modifier: Modifier) {
+private fun StartingView(
+    state: BrowserSession.State,
+    onRetry: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier,
+) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -173,7 +192,10 @@ private fun StartingView(state: BrowserSession.State, onClose: () -> Unit, modif
         if (state.error != null) {
             Text("開けませんでした", fontWeight = FontWeight.Bold)
             Text(state.error, style = MaterialTheme.typography.bodySmall)
-            Button(onClick = onClose) { Text("閉じる") }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = onRetry) { Text("再試行") }
+                OutlinedButton(onClick = onClose) { Text("閉じる") }
+            }
         } else {
             CircularProgressIndicator()
             Text(state.status)
@@ -181,7 +203,7 @@ private fun StartingView(state: BrowserSession.State, onClose: () -> Unit, modif
                 Text("${(now - state.startMillis) / 1000} 秒", style = MaterialTheme.typography.bodySmall)
             }
             Text(
-                "VM の中で CPU をまねて動かすので、普通のブラウザよりかなり遅くなります。",
+                "リモートサーバー上の使い捨てブラウザでページを開いています。",
                 style = MaterialTheme.typography.bodySmall,
             )
         }

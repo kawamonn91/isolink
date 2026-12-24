@@ -14,31 +14,35 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.ttech.isolink.AppGraph
 import com.ttech.isolink.browser.Links
-import com.ttech.isolink.vm.VmManager
+import com.ttech.isolink.settings.ServerSettings
+import kotlinx.coroutines.launch
 
 @Composable
 fun MainScreen(
@@ -47,9 +51,8 @@ fun MainScreen(
     onIncomingHandled: () -> Unit,
     onOpenOutside: (String) -> Unit,
 ) {
-    val setup by graph.setupState.collectAsState()
+    val config by graph.settings.config.collectAsState()
     val session by graph.session.collectAsState()
-    // 開きたい URL（ビューアの大きさが分かってから開く）
     var pending by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(incoming) {
@@ -61,7 +64,7 @@ fun MainScreen(
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         val target = pending
-        if ((session != null || target != null) && setup.ready) {
+        if ((session != null || target != null) && config.isConfigured) {
             BackHandler { pending = null; graph.closeSession() }
             ViewerScreen(
                 graph = graph,
@@ -72,15 +75,20 @@ fun MainScreen(
                 onOpenOutside = onOpenOutside,
             )
         } else {
-            HomeScreen(graph, setup, waitingUrl = target, onOpen = { pending = it })
+            HomeScreen(graph, config, waitingUrl = target, onOpen = { pending = it })
         }
     }
 }
 
 @Composable
-private fun HomeScreen(graph: AppGraph, setup: AppGraph.SetupState, waitingUrl: String?, onOpen: (String) -> Unit) {
-    val vmStatus by graph.vm.status.collectAsState()
+private fun HomeScreen(
+    graph: AppGraph,
+    config: ServerSettings.Config,
+    waitingUrl: String?,
+    onOpen: (String) -> Unit,
+) {
     var input by rememberSaveable { mutableStateOf("") }
+    var showSettingsDialog by remember { mutableStateOf(false) }
     val normalized = Links.normalize(input)
 
     Column(
@@ -93,43 +101,28 @@ private fun HomeScreen(graph: AppGraph, setup: AppGraph.SetupState, waitingUrl: 
     ) {
         Text("Isolink", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(
-            "怪しいリンクを、スマホの中の使い捨ての Linux（VM）で開きます。ページのプログラムは VM の中だけで動き、" +
-                "この端末に届くのは画面の画像だけです。閉じると Cookie や履歴は消えます。",
+            "怪しいリンクを、リモート隔離サーバー上の使い捨てブラウザ（Chromium）で開きます。" +
+                "ページのプログラムはサーバー側だけで動き、この端末に届くのは画面の画像と URL だけです。",
             style = MaterialTheme.typography.bodyMedium,
         )
 
-        if (!setup.ready) {
+        if (!config.isConfigured) {
             Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("はじめに準備が必要です", fontWeight = FontWeight.Bold)
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("はじめにサーバー設定が必要です", fontWeight = FontWeight.Bold)
                     Text(
-                        "VM の中にブラウザ（Chromium）を入れます。数百 MB をダウンロードし、10〜30 分ほどかかります。" +
-                            "Wi-Fi につないで、充電しながら行ってください。",
+                        "接続先のサーバー URL とアクセストークンを入力して保存してください。",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     if (waitingUrl != null) {
-                        Text("準備が終わると、次の URL を開けます: $waitingUrl", style = MaterialTheme.typography.bodySmall)
+                        Text("設定を保存すると、次の URL を開けます: $waitingUrl", style = MaterialTheme.typography.bodySmall)
                     }
-                    if (setup.running) {
-                        Text(setup.label)
-                        val fraction = setup.fraction
-                        if (fraction != null) {
-                            LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
-                        } else {
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        }
-                    } else {
-                        Button(onClick = graph::startSetup) { Text(if (setup.error != null) "やり直す" else "準備する") }
-                    }
-                    setup.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                    if (setup.log.isNotEmpty()) {
-                        Text(
-                            setup.log.takeLast(6).joinToString("\n"),
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace,
-                            maxLines = 6,
-                        )
-                    }
+                    ServerConfigFields(
+                        initialUrl = config.serverUrl,
+                        initialToken = config.accessToken,
+                        onTest = graph::testConnection,
+                        onSave = { url, token -> graph.settings.save(url, token) },
+                    )
                 }
             }
         }
@@ -140,7 +133,9 @@ private fun HomeScreen(graph: AppGraph, setup: AppGraph.SetupState, waitingUrl: 
             label = { Text("開く URL") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
-            keyboardActions = KeyboardActions(onGo = { normalized?.let(onOpen) }),
+            keyboardActions = KeyboardActions(onGo = {
+                if (config.isConfigured) normalized?.let(onOpen)
+            }),
             modifier = Modifier.fillMaxWidth(),
         )
         if (normalized != null) {
@@ -148,7 +143,7 @@ private fun HomeScreen(graph: AppGraph, setup: AppGraph.SetupState, waitingUrl: 
                 Text("⚠ $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
         }
-        Button(onClick = { normalized?.let(onOpen) }, enabled = normalized != null && setup.ready) {
+        Button(onClick = { normalized?.let(onOpen) }, enabled = normalized != null && config.isConfigured) {
             Text("隔離して開く")
         }
 
@@ -171,21 +166,112 @@ private fun HomeScreen(graph: AppGraph, setup: AppGraph.SetupState, waitingUrl: 
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (config.isConfigured) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    "接続先: ${config.serverUrl}",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                )
+                OutlinedButton(onClick = { showSettingsDialog = true }) { Text("サーバー設定") }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+
+    if (showSettingsDialog) {
+        AlertDialog(
+            onDismissRequest = { showSettingsDialog = false },
+            title = { Text("サーバー設定") },
+            text = {
+                ServerConfigFields(
+                    initialUrl = config.serverUrl,
+                    initialToken = config.accessToken,
+                    onTest = graph::testConnection,
+                    onSave = { url, token ->
+                        graph.settings.save(url, token)
+                        showSettingsDialog = false
+                    },
+                )
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { showSettingsDialog = false }) { Text("閉じる") } },
+        )
+    }
+}
+
+@Composable
+private fun ServerConfigFields(
+    initialUrl: String,
+    initialToken: String,
+    onTest: suspend (String, String) -> Result<String>,
+    onSave: (String, String) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var urlText by rememberSaveable(initialUrl) { mutableStateOf(initialUrl) }
+    var tokenText by rememberSaveable(initialToken) { mutableStateOf(initialToken) }
+    var showToken by remember { mutableStateOf(false) }
+    var testing by remember { mutableStateOf(false) }
+    var testMessage by remember { mutableStateOf<String?>(null) }
+    var testIsError by remember { mutableStateOf(false) }
+
+    val normalizedUrl = Links.normalizeServerUrl(urlText)
+    val canAct = normalizedUrl != null && tokenText.isNotBlank() && !testing
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = urlText,
+            onValueChange = { urlText = it; testMessage = null },
+            label = { Text("サーバー URL (https://)") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = tokenText,
+            onValueChange = { tokenText = it; testMessage = null },
+            label = { Text("アクセストークン") },
+            singleLine = true,
+            visualTransformation = if (showToken) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                TextButton(onClick = { showToken = !showToken }) {
+                    Text(if (showToken) "隠す" else "表示")
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (urlText.isNotBlank() && normalizedUrl == null) {
+            Text("https:// で始まるサーバー URL を入力してください", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+        testMessage?.let { msg ->
             Text(
-                "VM: " + when (vmStatus.state) {
-                    VmManager.State.STOPPED -> "停止中"
-                    VmManager.State.STARTING -> "起動中"
-                    VmManager.State.RUNNING -> "動作中"
-                    VmManager.State.STOPPING -> "停止しています"
-                },
+                msg,
+                color = if (testIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.bodySmall,
             )
         }
-        if (vmStatus.state == VmManager.State.RUNNING && !setup.running) {
-            OutlinedButton(onClick = graph::stopVm) { Text("VM を止める") }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                enabled = canAct,
+                onClick = {
+                    val u = normalizedUrl ?: return@OutlinedButton
+                    testing = true
+                    testMessage = null
+                    scope.launch {
+                        val res = onTest(u, tokenText)
+                        testing = false
+                        testIsError = res.isFailure
+                        testMessage = res.fold(onSuccess = { it }, onFailure = { it.message ?: "接続失敗" })
+                    }
+                },
+            ) { Text(if (testing) "確認中…" else "接続テスト") }
+            Button(
+                enabled = canAct,
+                onClick = { normalizedUrl?.let { onSave(it, tokenText) } },
+            ) { Text("保存") }
         }
-        vmStatus.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-        Spacer(Modifier.height(24.dp))
     }
 }

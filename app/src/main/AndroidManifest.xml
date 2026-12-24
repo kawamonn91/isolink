@@ -2,13 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- ブラウザのダウンロードと、VM の中のブラウザの通信 -->
+    <!-- リモート隔離サーバーとの HTTPS / WSS 通信 -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- 準備や閲覧の途中で、裏に回っても VM を止められないように -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".IsolinkApp"
@@ -20,7 +15,6 @@
         android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@style/Theme.Isolink"
         tools:ignore="DataExtractionRules">
-        <!-- allowBackup=false: VM のディスク（数百 MB〜）はバックアップに向かない。閲覧の中身は残さない -->
 
         <activity
             android:name=".MainActivity"
@@ -47,14 +41,5 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
-
-        <service
-            android:name=".service.VmService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Keeps the user-started isolation VM (a sandboxed browser) running while a page is open" />
-        </service>
     </application>
 </manifest>

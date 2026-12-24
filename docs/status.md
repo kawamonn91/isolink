@@ -1,27 +1,13 @@
 # 確認の記録
 
-## 2026-12-01 エミュレーター（PC の AVD `drivephotos`、x86_64）
+## 2026-12-24 リモート隔離（RBI）化（v0.2.0）
 
-デバッグ版で確認した。中の VM は x86_64 版の `libqemu.so` で arm64 のゲストを動かす（CPU を二重にまねるので、実機より遅いとみられる）。
+ローカル QEMU（TCG）上での Chromium 実行は実機で重く実用にならなかったため、HomeLab（`pve3` / VM `155` `isolink1`）上の Docker コンテナでネイティブ Chromium を動かすリモート方式へ移行した。
 
 | 確かめたこと | 結果 |
 | --- | --- |
-| 準備（`alpine:3.22` の取得 → VM の起動 → `apk add chromium font-noto-cjk`） | 通った。約 10 分 |
-| VM の起動（2 回目から） | 約 5 秒 |
-| 外からのリンク（`ACTION_VIEW`）で開く → Chromium の起動 → 表示（https://example.com/） | 通った。約 83 秒 |
-| 2 回目（日本語の Wikipedia） | 約 63 秒。日本語のフォント・スマホ向けのページ（User-Agent）で表示 |
-| スクロール（ドラッグ → ホイール） | 動く |
-| 「経路」「外で開く」の確認画面 | 出る |
-
-見つけて直したこと:
-
-- **Android の既定の決まりが、アプリから `http://127.0.0.1`（DevTools）への通信を止めていた**（`CLEARTEXT communication to 127.0.0.1 not permitted`）。`res/xml/network_security_config.xml` で 127.0.0.1 だけを許した。端末の外への通信は HTTPS のまま
-- 経路の URL が `%E4…` のままで読めなかったので、表示だけ文字に戻した（開くときは元の URL）
-
-まだ確かめていないこと:
-
-- **実機（arm64）**。速さと、arm64 の `libqemu.so` で Chromium が動くか。**2026-12-01 のユーザーの決定で、実機での確認はしない**
-- この後のエミュレーターでの確認は、ホームラボの `ci1` で行う（ユーザーの決定）。備品さがしの CI のジョブが動いていないときだけ使い、終わったらエミュレーターを止める（ci1 のメモリは 5.8GB）
-- タップでリンクを押す、文字の入力、「戻る」、閉じたあとにプロフィールが消えること
-- 共有（`ACTION_SEND`）から開く
-- アラビア文字などのフォント（今は日本語・中国語・ラテン・キリルだけ。example.com のアラビア語は豆腐になる）
+| `server/` 単体テスト（`npm test`） | 全 8 件パス |
+| `https://isolink.kawamonn.com/healthz` | `200 {"ok":true,"activeSessions":0,"maxSessions":2}` |
+| `https://isolink.kawamonn.com/api/ping` | トークンなし `401`、Bearer トークン付き `200` |
+| `wss://isolink.kawamonn.com/ws`（`https://example.com`） | 約 1.3 秒で `ready` と初回 JPEG フレーム受信、切断後に残存プロセス・一時ファイルなし |
+| SSRF 遮断（コンテナ内からの接続試験） | `10.20.50.10:3400`・`10.20.50.12:587`・`10.20.50.14:80`・`10.20.50.15:22`・`192.168.3.1:80` はすべて DROP タイムアウト、`https://example.com` は `200` |
