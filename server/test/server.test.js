@@ -88,7 +88,7 @@ test("WS /ws rejects unauthorized, invalid URL, and enforces maxSessions", async
   await assert.rejects(
     () =>
       new Promise((resolve, reject) => {
-        const ws = new WebSocket(`${srv.wsBase}/ws?url=http%3A%2F%2F10.20.50.10`, {
+        const ws = new WebSocket(`${srv.wsBase}/ws?url=http%3A%2F%2F10.0.0.10`, {
           headers: { Authorization: "Bearer secret-token-123" },
         });
         ws.once("open", resolve);
